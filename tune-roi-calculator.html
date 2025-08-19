@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TUNE ROI Calculator</title>
+  <style>
+    :root{
+      --bg:#0b0f14;
+      --card:#111827;
+      --muted:#6b7280;
+      --text:#e5e7eb;
+      --accent:#22c55e;
+      --accent2:#38bdf8;
+      --ring:#334155;
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, Apple Color Emoji, Segoe UI Emoji;
+      background:linear-gradient(180deg,#0b0f14,#0b0f14 40%,#0f172a);
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+    .wrap{max-width:720px;margin:0 auto;padding:20px}
+    .card{
+      background: linear-gradient(180deg, #0f172a, #0c1220);
+      border:1px solid #1f2937;
+      border-radius:var(--radius);
+      box-shadow:0 10px 30px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.03);
+      padding:18px;
+    }
+    h1{font-size:22px;margin:0 0 8px 0}
+    .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+    .grid{display:grid;gap:12px}
+    @media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+    label{display:block;font-size:13px;color:#cbd5e1;margin-bottom:4px}
+    input, select{
+      width:100%;
+      padding:12px 12px;
+      background:#0b1220;
+      color:var(--text);
+      border:1px solid #243144;
+      border-radius:12px;
+      outline:none;
+    }
+    input:focus, select:focus{border-color:var(--accent2); box-shadow:0 0 0 3px rgba(56,189,248,.15)}
+    .row{display:flex;gap:10px;align-items:center}
+    .range-wrap{display:flex;align-items:center;gap:10px}
+    input[type=range]{width:100%}
+    .pill{display:inline-flex;align-items:center;gap:8px;background:#0b1220;border:1px solid #243144;border-radius:999px;padding:8px 12px;font-size:12px;color:#cbd5e1}
+    .out{margin-top:14px;display:grid;gap:10px}
+    .kv{display:flex;justify-content:space-between;align-items:center;background:#0b1220;border:1px solid #243144;border-radius:12px;padding:12px}
+    .kv b{font-weight:600}
+    .accent{color:var(--accent)}
+    .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+    button{
+      cursor:pointer;
+      border:1px solid #22c55e55;
+      background:#0e1a10;
+      color:var(--text);
+      padding:10px 14px;
+      border-radius:12px;
+      font-weight:600;
+    }
+    button.secondary{background:#0b1220;border-color:#243144}
+    .footer{margin-top:14px;color:#9aa3af;font-size:12px;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>TUNE ROI Calculator</h1>
+      <div class="sub">Estimate savings, payback, and ROI for your site. Mobile‑friendly and instant.</div>
+
+      <div class="grid">
+        <div>
+          <label>Currency</label>
+          <select id="currency">
+            <option value="GBP">GBP (£)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="USD">USD ($)</option>
+            <option value="COP">COP ($)</option>
+          </select>
+        </div>
+        <div>
+          <label>Cost per kWh</label>
+          <input id="cost" type="number" step="0.0001" value="0.30">
+        </div>
+
+        <div>
+          <label>Annual consumption (kWh)</label>
+          <input id="kwh" type="number" value="500000">
+        </div>
+        <div>
+          <label>Saving rate (%)</label>
+          <div class="range-wrap">
+            <input id="rate" type="range" min="5" max="20" step="0.5" value="15">
+            <span class="pill"><span id="rateVal">15</span>%</span>
+          </div>
+        </div>
+
+        <div>
+          <label>Devices</label>
+          <input id="devices" type="number" value="3">
+        </div>
+        <div>
+          <label>Cost per device</label>
+          <input id="deviceCost" type="number" value="2000">
+        </div>
+
+        <div>
+          <label>Install cost per device (optional)</label>
+          <input id="install" type="number" value="0">
+        </div>
+        <div>
+          <label>Other one‑off costs (optional)</label>
+          <input id="other" type="number" value="0">
+        </div>
+      </div>
+
+      <div class="out" id="out"></div>
+
+      <div class="btns">
+        <button id="share">Share current scenario</button>
+        <button class="secondary" id="reset">Reset</button>
+      </div>
+
+      <div class="footer">© Power Tune — TUNE® harmonic distortion filter</div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const el = id => document.getElementById(id);
+      const fmtMoney = (n, curr) => {
+        const map = {GBP:'£', EUR:'€', USD:'$', COP:'$'};
+        const symbol = map[curr] || '';
+        const opts = {minimumFractionDigits: 2, maximumFractionDigits: 2};
+        if(curr==='COP'){ opts.minimumFractionDigits = 0; opts.maximumFractionDigits = 0; }
+        return symbol + Number(n || 0).toLocaleString(undefined, opts);
+      };
+      const fmtNum = n => Number(n||0).toLocaleString();
+      const st = {
+        currency: el('currency').value,
+        cost: +el('cost').value,
+        kwh: +el('kwh').value,
+        rate: +el('rate').value,
+        devices: +el('devices').value,
+        deviceCost: +el('deviceCost').value,
+        install: +el('install').value,
+        other: +el('other').value,
+      };
+
+      const syncFromInputs = () => {
+        st.currency = el('currency').value;
+        st.cost = +el('cost').value;
+        st.kwh = +el('kwh').value;
+        st.rate = +el('rate').value;
+        st.devices = +el('devices').value;
+        st.deviceCost = +el('deviceCost').value;
+        st.install = +el('install').value;
+        st.other = +el('other').value;
+      };
+
+      const calc = () => {
+        const savingsKWh = st.kwh * (st.rate/100);
+        const savingsMoney = savingsKWh * st.cost;
+        const capex = (st.devices * (st.deviceCost + st.install)) + st.other;
+        const paybackMonths = savingsMoney>0 ? (capex / savingsMoney) * 12 : Infinity;
+        const roiY1 = capex>0 ? ((savingsMoney - capex)/capex)*100 : 0;
+        const co2Tonnes = savingsKWh * 0.0002; // 0.0002 tCO2/kWh (illustrative)
+
+        const out = `
+          <div class=\"kv\"><span><b>Annual savings (kWh)</b></span><span>${fmtNum(savingsKWh)}</span></div>
+          <div class=\"kv\"><span><b>Annual savings</b></span><span class=\"accent\">${fmtMoney(savingsMoney, st.currency)}</span></div>
+          <div class=\"kv\"><span><b>Total investment</b></span><span>${fmtMoney(capex, st.currency)}</span></div>
+          <div class=\"kv\"><span><b>Payback period</b></span><span>${isFinite(paybackMonths) ? paybackMonths.toFixed(1) + ' months' : '—'}</span></div>
+          <div class=\"kv\"><span><b>ROI – Year 1</b></span><span>${roiY1.toFixed(1)}%</span></div>
+          <div class=\"kv\"><span><b>CO₂ avoided</b></span><span>${co2Tonnes.toFixed(2)} t/year</span></div>
+        `;
+        document.getElementById('out').innerHTML = out;
+        el('rateVal').textContent = st.rate;
+      };
+
+      const readQuery = () => {
+        const q = new URLSearchParams(location.search);
+        ['currency','cost','kwh','rate','devices','deviceCost','install','other'].forEach(key=>{
+          if(q.has(key)){
+            const val = q.get(key);
+            if(['currency'].includes(key)){
+              el(key).value = val;
+            } else {
+              el(key).value = Number(val);
+            }
+          }
+        });
+        syncFromInputs();
+        calc();
+      };
+
+      // share current scenario as URL params
+      el('share').addEventListener('click', () => {
+        syncFromInputs();
+        const q = new URLSearchParams(st).toString();
+        const url = location.origin + location.pathname + '?' + q;
+        navigator.clipboard.writeText(url).then(()=>{
+          alert('Link copied to clipboard.');
+        },()=>{
+          prompt('Copy this link:', url);
+        });
+      });
+
+      el('reset').addEventListener('click', ()=>{
+        el('currency').value = 'GBP';
+        el('cost').value = 0.30;
+        el('kwh').value = 500000;
+        el('rate').value = 15;
+        el('devices').value = 3;
+        el('deviceCost').value = 2000;
+        el('install').value = 0;
+        el('other').value = 0;
+        readQuery();
+      });
+
+      // bind inputs
+      ['currency','cost','kwh','rate','devices','deviceCost','install','other'].forEach(id=>{
+        el(id).addEventListener('input', ()=>{ syncFromInputs(); calc(); });
+      });
+
+      readQuery();
+    })();
+  </script>
+</body>
+</html>
